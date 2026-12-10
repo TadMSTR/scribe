@@ -912,31 +912,29 @@ glob away from being indexed as a digest; a backup there would duplicate every c
 deliberate — a runtime advisory affects the service running on forge, a dev-tooling advisory
 affects only this repository's CI, and one combined red cannot tell you which you have.
 
-### The lock does not govern what forge runs
+### The lock governs what forge runs
 
-`venv-deploy.sh` builds a wheel from source and pip-installs it, **re-resolving from the
-bounded ranges in `pyproject.toml` at deploy time**. Nothing on the host reads `uv.lock`, and
-`uv` is not installed there.
+Until December 2026 forge deployed scribe with a wheel build and a pip install that
+re-resolved from the bounded ranges in `pyproject.toml`, so a green audit in CI described a
+resolution forge might never have installed. Since then `forge-deploy scribe` builds each
+release with `uv sync --frozen --no-dev --no-editable --extra telemetry` from the commit's
+`uv.lock`, so the deployed set is the locked runtime set. The lock does not pin the build
+backend that builds scribe's own wheel (`build-system.requires`, resolved at build time) or
+the `uv` version.
 
-So a green audit in CI is a statement about a resolution forge may never have installed. That
-gap is not closed here — making the deploy path honour a lock is a root-owned production
-script serving 20+ services, and belongs to whoever owns that script. What is closed is the
-*invisibility* of it:
+`deps-drift` still checks that rather than assuming it:
 
 ```bash
-python -m scribe deps-drift                      # compare /opt/venvs/scribe against the lock
-python -m scribe deps-drift --venv /path/to/venv # somewhere else
-python -m scribe deps-drift --json               # for a script
+python -m scribe deps-drift --venv /opt/venvs/scribe/current  # the live release
+python -m scribe deps-drift --venv /path/to/venv              # somewhere else
+python -m scribe deps-drift --json                            # for a script
 ```
 
-It reports three kinds of divergence — a version mismatch, locked-but-not-deployed, and
-deployed-but-not-locked — and **always exits 0 when the comparison ran**. Drift is expected by
-construction today; a check that went red on the expected state would be switched off long
-before the unexpected one arrived. Exit `2` means it could not look, which is deliberately not
-the same as looking and finding nothing.
-
-A clean result is reported as a coincidence of tight ranges rather than as coverage, because
-that is what it is.
+Its default `--venv` is still `/opt/venvs/scribe`, which on forge is now the pre-release flat
+venv, so pass `current` explicitly. It reports three kinds of divergence (a version mismatch,
+locked-but-not-deployed, and deployed-but-not-locked) and **always exits 0 when the comparison
+ran**. Exit `2` means it could not look, which is deliberately not the same as looking and
+finding nothing.
 
 ## Status
 
@@ -952,7 +950,7 @@ operator's business.
 
 | | |
 |---|---|
-| Install | a venv built from a wheel of this repo, e.g. `/opt/venvs/scribe` |
+| Install | a venv built from `uv.lock` (non-editable, with the `telemetry` extra) per release, e.g. `/opt/venvs/scribe/releases/<sha>`, with a `current` symlink to the live one. forge builds it with `forge-deploy scribe` and cron runs `current/bin/python` |
 | Batch run | cron hourly, e.g. `40 * * * *`, wrapped in `flock -n`. scribe has no internal process lock, so two overlapping runs would both work the same queue |
 | Session feed | a `SessionStart` hook script (e.g. `/usr/local/sbin/scribe-session-start.sh`, root-owned so an agent cannot edit what injects into its own context), registered in `~/.claude/settings.json`. See [Feeding the SessionStart injection](#feeding-the-sessionstart-injection) |
 | Config | e.g. `~/.config/scribe/config.toml`, passed explicitly with `--config`. Start from `scribe.example.toml` |
