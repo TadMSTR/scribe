@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- The lock moves the `telemetry` extra's OpenTelemetry packages to 1.45.2 / 0.66b2
+  (CVE-2026-126360 in opentelemetry-api 1.45.1).
+
+### Changed
+- README: "The lock governs what forge runs" now describes the uv-built release deploy, and
+  says what the lock doesn't pin (the build backend and the uv version).
+
 ## [0.18.0] — 2026-11-01
 
 **Minor.** Headless sessions get the agent's own closing statement instead of an LLM digest,
