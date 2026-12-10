@@ -918,7 +918,9 @@ Until December 2026 forge deployed scribe with a wheel build and a pip install t
 re-resolved from the bounded ranges in `pyproject.toml`, so a green audit in CI described a
 resolution forge might never have installed. Since then `forge-deploy scribe` builds each
 release with `uv sync --frozen --no-dev --no-editable --extra telemetry` from the commit's
-`uv.lock`, so the deployed set is the locked runtime set.
+`uv.lock`, so the deployed set is the locked runtime set. The lock does not pin the build
+backend that builds scribe's own wheel (`build-system.requires`, resolved at build time) or
+the `uv` version.
 
 `deps-drift` still checks that rather than assuming it:
 
